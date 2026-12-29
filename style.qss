@@ -1,0 +1,70 @@
+QWidget {
+    font-family: "Noto Sans CJK SC";
+    font-size: 14px;
+    color: #1c3933;
+}
+QLabel#brand { font-size: 18px; font-weight: 600; }
+QLabel#heading { font-size: 22px; font-weight: 600; }
+QLabel#count { color: #355e51; font-size: 13px; padding: 2px 9px; background: rgba(255,255,255,105); border-radius: 10px; }
+QLabel#title { font-size: 27px; font-weight: 600; }
+QLabel#artist { font-size: 16px; color: #3e5c52; }
+QLabel#emptyHeading { font-size: 19px; font-weight: 600; }
+QLabel#desc { font-size: 14px; color: #36564a; }
+QLabel#clock { font-size: 12px; color: #3f5f52; }
+QLabel#footer { font-size: 13px; color: #36564a; }
+QFrame#rule { background: rgba(65, 104, 91, 40); border: none; }
+QPushButton {
+    padding: 0; background: transparent; border: none; border-radius: 8px;
+    font-size: 14px; font-weight: 500; text-align: center;
+}
+QPushButton:hover { background: rgba(255, 255, 255, 120); }
+QPushButton:pressed { background: #d7e9de; }
+QPushButton#lyricsSwitch { padding-right: 46px; color: #38564c; }
+QPushButton#quit:hover { background: #ffdedb; }
+QPushButton#add { color: white; background: #25795c; padding: 0 15px; border: 1px solid rgba(255,255,255,145); border-bottom: 3px solid #165841; border-radius: 9px; }
+QPushButton#add:hover { background: #165740; }
+QPushButton#add:pressed { background: #114a36; }
+QPushButton#add:disabled { background: #91b5a6; }
+QPushButton#folder { color: #266950; border: 1px solid #c8dbd0; padding: 0 16px; border-radius: 9px; }
+QPushButton#link { color: #206953; padding: 0 7px; font-size: 13px; }
+QPushButton#play { background: qlineargradient(x1:0,y1:0,x2:0.3,y2:1,stop:0 #44a979,stop:1 #167058); border: 2px solid rgba(255,255,255,145); border-bottom: 5px solid #155b46; border-radius: 16px; }
+QPushButton#play:hover { background: #17533f; }
+QPushButton#play:pressed { background: #14513c; border-bottom: 2px solid #124430; }
+QPushButton#play:disabled { background: #8eb4a3; }
+QPushButton#transport { border-radius: 20px; }
+QPushButton#transport:hover, QPushButton#minor:hover { background: rgba(255,255,255,105); }
+QWidget#volumeBox { background: #ffffff; border: 1px solid #ccdcd4; }
+QListWidget {
+    outline: none; border:none; background: transparent;
+    selection-background-color: transparent;
+}
+QLineEdit {
+    background: rgba(255,255,255,100); border: 1px solid rgba(255,255,255,165); border-radius: 11px;
+    padding: 4px 10px; selection-background-color: #206953;
+}
+QLineEdit:focus { border-color: #69a58b; background: rgba(255,255,255,183); }
+QScrollBar:vertical { border: none; width: 7px; margin: 0; background: transparent; }
+QScrollBar::handle:vertical { min-height: 30px; background: rgba(61,103,91,65); border-radius: 3px; }
+QScrollBar::handle:vertical:hover { background: #92ad9e; }
+QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height: 0; }
+QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical { background: none; }
+QToolTip { padding: 4px; color: #fff; background: #1f4137; border: none; }
+
+QMenu { background: #f2f8f5; padding: 5px; border: 1px solid #bfd2cc; }
+QMenu::item { padding: 7px 23px 7px 28px; border-radius: 6px; }
+QMenu::item:selected { background: #d4e9df; }
+QComboBox {
+    background: rgba(255,255,255,115); border: 1px solid rgba(255,255,255,160);
+    border-radius: 10px; padding-left: 10px; font-size: 15px; color: #245b49;
+}
+QComboBox:hover { background: rgba(255,255,255,155); }
+QComboBox::drop-down { width: 24px; border: 0; }
+QComboBox QAbstractItemView { background: #f2f8f5; border: 1px solid #bfd2cc; outline: 0;
+    selection-color: #1c3933; selection-background-color: #d4e9df; }
+QComboBox::down-arrow { image: url(assets/down.svg); width: 16px; height: 16px; }
+
+QPushButton#manage { background: rgba(253,255,249,130); color:#205842; padding: 0 12px; border:1px solid rgba(255,255,255,158); border-radius: 8px; }
+QPushButton#manage:hover { background: rgba(255,255,255,200); }
+QPushButton#favorites { color: #754b0d; background: rgba(255,249,226,157); border: 1px solid rgba(215,164,72,85); padding: 0 9px; font-size: 13px; }
+QPushButton#favorites:hover { background: #fff1c7; }
+QPushButton#favorites:checked { background: #ffe6a2; border-color: #d7a448; }

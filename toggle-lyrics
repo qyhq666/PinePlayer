@@ -1,0 +1,13 @@
+#!/usr/bin/python3 -B
+"""One-shot GNOME key binding. Never starts or raises the player."""
+import os
+import socket
+
+runtime = os.environ.get("XDG_RUNTIME_DIR", f"/run/user/{os.getuid()}")
+with socket.socket(socket.AF_UNIX) as client:
+    client.settimeout(.45)
+    try:
+        client.connect(os.path.join(runtime, "pineplayer.sock"))
+        client.sendall(b"lyrics")
+    except OSError:
+        pass
