@@ -1,26 +1,29 @@
 from pathlib import Path
 import re
-from functools import cmp_to_key
+from functools import cmp_to_key, lru_cache
 
 from PyQt5.QtCore import QEvent, QCollator, QLocale, Qt, QRect, QRectF, QSize, QPoint, QPointF, pyqtSignal
-from PyQt5.QtGui import (QColor, QFont, QFontDatabase, QFontMetrics, QFontMetricsF,
-                         QIcon, QLinearGradient, QPainter, QPainterPath, QPen, QPixmap)
+from PyQt5.QtGui import (QColor, QFont, QFontDatabase, QFontMetricsF, QIcon, QLinearGradient,
+                         QPainter, QPainterPath, QPen, QPixmap, QRawFont, QTransform)
 from PyQt5.QtSvg import QSvgRenderer
 from PyQt5.QtWidgets import (QApplication, QHBoxLayout, QLabel, QPushButton,
                              QSlider, QStyle, QStyledItemDelegate, QToolTip, QWidget)
 
+from theme import theme
+
 ASSETS = Path(__file__).resolve().parent / "assets"
-GREEN = "#206953"
-INK = "#1c3933"
-GRAY = "#415f56"
+ACCENT = "accent"
+INK = "ink"
+MUTED = "muted"
 PATHS = {
     "new_folder": "M2 7V5q0-2 2-2h5l2.4 3H20q2 0 2 2v10q0 2-2 2H4q-2 0-2-2ZM12 10v7m-3.5-3.5h7",
     "edit": "M3 5h10M3 10h7M3 15h4M10 20l1-4L20 7l3 3-9 9-4 1Zm8-11 3 3",
     "back": "m11 5-7 7 7 7M4 12h16",
+    "palette": "M12 2a10 10 0 1 0 0 20c2.5 0 3-1.7 2.2-3.1-.9-1.6.1-3.2 1.9-3.2H18c3 0 4-2 4-4.5C22 6 17 2 12 2ZM7 10a.8.8 0 1 1-1.6 0A.8.8 0 0 1 7 10Zm4-4a.8.8 0 1 1-1.6 0A.8.8 0 0 1 11 6Zm5.4.8a.8.8 0 1 1-1.6 0 .8.8 0 0 1 1.6 0Zm2.8 4a.8.8 0 1 1-1.6 0 .8.8 0 0 1 1.6 0Z",
     "glass": "M17 9A7 7 0 1 1 3 9a7 7 0 1 1 14 0M21 15a7 7 0 1 1-14 0 7 7 0 1 1 14 0",
-    "prev": "M3 4H6V20H3Z M7 10H10V8H13V6H16V4H20V20H16V18H13V16H10V14H7Z",
-    "next": "M18 4H21V20H18Z M17 10H14V8H11V6H8V4H4V20H8V18H11V16H14V14H17Z",
-    "play": "M5 3H9V5H12V7H15V9H18V11H21V13H18V15H15V17H12V19H9V21H5Z",
+    "prev": "M3 5a1.5 1.5 0 0 1 3 0v14a1.5 1.5 0 0 1-3 0ZM7 12 19 4q2-1 2 1v14q0 2-2 1Z",
+    "next": "M18 5a1.5 1.5 0 0 1 3 0v14a1.5 1.5 0 0 1-3 0ZM17 12 5 4Q3 3 3 5v14q0 2 2 1Z",
+    "play": "M6 4.8Q6 2 8.5 3.5l12 7q2.5 1.5 0 3l-12 7Q6 22 6 19.2Z",
     "pause": "M5 4H10V20H5ZM14 4H19V20H14Z",
     "folder": "M2 7V5q0-2 2-2h5l2.4 3H20q2 0 2 2v10q0 2-2 2H4q-2 0-2-2ZM2 9h20",
     "star": "M12 2.3l3.05 6.23 6.88 1-4.97 4.84 1.17 6.84L12 18l-6.13 3.21 1.17-6.84-4.97-4.84 6.88-1Z",
@@ -53,6 +56,11 @@ def artist_order(info):
 
 
 def icon(name, color=INK):
+    return _icon(name, getattr(theme(), color, color))
+
+
+@lru_cache(maxsize=160)
+def _icon(name, color):
     fill = color if name in ("play", "pause", "prev", "next") else "none"
     stroke = "0" if fill != "none" else "1.75"
     if name == "starred":
@@ -75,11 +83,16 @@ def font(px, weight=QFont.Normal):
     return face
 
 
+def set_icon(btn, name, color=INK):
+    btn.theme_icon = (name, color)
+    btn.setIcon(icon(name, color))
+
+
 def button(name, tip, slot, *, size=36, glyph=20, color=INK, style="tool", text=""):
     btn = QPushButton(text)
     btn.setObjectName(style)
     if name:
-        btn.setIcon(icon(name, color))
+        set_icon(btn, name, color)
         btn.setIconSize(QSize(glyph, glyph))
     if text:
         btn.setFixedHeight(size)
@@ -114,35 +127,10 @@ class Switch(QPushButton):
         p = QPainter(self)
         p.setRenderHint(QPainter.Antialiasing)
         p.setPen(Qt.NoPen)
-        p.setBrush(QColor(GREEN if self.isChecked() else "#a4b2ac"))
+        p.setBrush(QColor(theme().accent if self.isChecked() else "#a5a3ae"))
         p.drawRoundedRect(74, 8, 34, 18, 9, 9)
         p.setBrush(Qt.white)
         p.drawEllipse(92 if self.isChecked() else 76, 10, 14, 14)
-
-
-class Cover(QLabel):
-    def __init__(self):
-        super().__init__()
-        self.default = QPixmap(str(ASSETS / "cover.svg"))
-        self.image = self.default
-        self.setMinimumSize(188, 188)
-
-    def display(self, data=b""):
-        pix = QPixmap()
-        self.image = pix if data and pix.loadFromData(data) else self.default
-        self.update()
-
-    def paintEvent(self, event):
-        dim = min(self.width(), self.height())
-        rect = QRectF((self.width() - dim) / 2, (self.height() - dim) / 2, dim, dim)
-        path = QPainterPath()
-        path.addRoundedRect(rect, 16, 16)
-        p = QPainter(self)
-        p.setRenderHints(QPainter.Antialiasing | QPainter.SmoothPixmapTransform)
-        p.setClipPath(path)
-        w, h = self.image.width(), self.image.height()
-        side = min(w, h)
-        p.drawPixmap(rect, self.image, QRectF((w - side) / 2, (h - side) / 2, side, side))
 
 
 class Elided(QLabel):
@@ -204,13 +192,13 @@ class Slider(QSlider):
         p = QPainter(self)
         p.setRenderHint(QPainter.Antialiasing)
         end = 6 + int((self.width() - 12) * self.value() / max(1, self.maximum()))
-        p.setPen(QPen(QColor("#54366559"), 4, Qt.SolidLine, Qt.RoundCap))
+        p.setPen(QPen(theme().alpha("muted", 80), 4, Qt.SolidLine, Qt.RoundCap))
         p.drawLine(6, 9, self.width() - 6, 9)
         if self.isEnabled():
-            p.setPen(QPen(QColor(GREEN), 4, Qt.SolidLine, Qt.RoundCap))
+            p.setPen(QPen(QColor(theme().accent), 4, Qt.SolidLine, Qt.RoundCap))
             p.drawLine(6, 9, end, 9)
             p.setPen(Qt.NoPen)
-            p.setBrush(QColor(GREEN))
+            p.setBrush(QColor(theme().accent))
             r = 6 if self.isSliderDown() or self.underMouse() else 5
             p.drawEllipse(QPoint(end, 9), r, r)
 
@@ -238,7 +226,7 @@ class Volume(QWidget):
 
     def changed(self, value):
         self.value.setText(str(value))
-        self.sound.setIcon(icon("volume" if value else "mute"))
+        set_icon(self.sound, "volume" if value else "mute")
 
     def mute(self):
         if self.slider.value():
@@ -264,9 +252,7 @@ class RowActions(QStyledItemDelegate):
     def __init__(self, parent):
         super().__init__(parent)
         self.view = parent
-        self.star = icon("star", "#57796e")
         self.gold = icon("starred")
-        self.plus = icon("plus", GREEN)
         self.pressed = self.hover = None
         parent.setMouseTracking(True)
         parent.viewport().installEventFilter(self)
@@ -283,13 +269,13 @@ class RowActions(QStyledItemDelegate):
         for i, area in enumerate(self.buttons(rect)):
             if (path, i) == self.hover:
                 painter.setPen(Qt.NoPen)
-                painter.setBrush(QColor("#ffedc1" if i == 0 else "#d2ecde"))
+                painter.setBrush(QColor("#ffedc1" if i == 0 else theme().tint))
                 painter.drawRoundedRect(area.adjusted(2, 2, -2, -2), 8, 8)
             if i == 0:
-                glyph = self.gold if index.data(STAR_ROLE) else self.star
+                glyph = self.gold if index.data(STAR_ROLE) else icon("star", MUTED)
                 glyph.paint(painter, area.adjusted(6, 6, -6, -6))
             else:
-                self.plus.paint(painter, area.adjusted(7, 7, -7, -7))
+                icon("plus", ACCENT).paint(painter, area.adjusted(7, 7, -7, -7))
         painter.restore()
 
     def paint(self, painter, option, index):
@@ -341,7 +327,6 @@ class SongDelegate(RowActions):
     def __init__(self, parent):
         super().__init__(parent)
         self.disc = QIcon(str(ASSETS / "icon.svg"))
-        self.preview_play = icon("play", GREEN)
 
     def sizeHint(self, option, index):
         return QSize(200, 74)
@@ -354,15 +339,15 @@ class SongDelegate(RowActions):
         hover = option.state & QStyle.State_MouseOver
         if active or hover or option.state & QStyle.State_Selected:
             painter.setPen(Qt.NoPen)
-            painter.setBrush(QColor("#affbfffc" if active else "#65ffffff"))
+            painter.setBrush(QColor("#afffffff" if active else "#65ffffff"))
             painter.drawRoundedRect(rect, 10, 10)
-        painter.setPen(QColor(GRAY))
+        painter.setPen(QColor(theme().muted))
         painter.setFont(font(14))
         number = QRect(rect.left() + 5, rect.top(), 38, rect.height())
         if active and playing:
             self.disc.paint(painter, number.adjusted(6, 22, -6, -22))
         elif active or hover:
-            self.preview_play.paint(painter, number.adjusted(9, 21, -9, -21))
+            icon("play", ACCENT).paint(painter, number.adjusted(9, 21, -9, -21))
         else:
             painter.drawText(number, Qt.AlignCenter, str(index.data(Qt.UserRole + 2) or index.row() + 1).zfill(2))
         self.paint_buttons(painter, option.rect, index)
@@ -371,21 +356,21 @@ class SongDelegate(RowActions):
                          Qt.AlignVCenter | Qt.AlignRight, clock_text(info.duration) if info.duration else "–:––")
         if has_lyrics:
             badge = QRect(right - 94, rect.center().y() - 9, 34, 19)
-            painter.setPen(QColor("#76a18f"))
+            painter.setPen(theme().alpha("accent", 158))
             painter.setBrush(Qt.NoBrush)
             painter.drawRoundedRect(badge, 4, 4)
-            painter.setPen(QColor(GREEN))
+            painter.setPen(QColor(theme().accent))
             painter.setFont(font(10, QFont.Medium))
             painter.drawText(badge, Qt.AlignCenter, "LRC")
         x = rect.left() + 49
         width = right - x - (106 if has_lyrics else 65)
         painter.setFont(font(19, QFont.Medium))
-        painter.setPen(QColor(GREEN if active else INK))
+        painter.setPen(QColor(theme().accent if active else theme().ink))
         title = painter.fontMetrics().elidedText(info.title, Qt.ElideRight, width)
         painter.drawText(QRect(x, rect.top() + (5 if info.artist else 19), width, 32), Qt.AlignVCenter, title)
         if info.artist:
             painter.setFont(font(15))
-            painter.setPen(QColor(GRAY))
+            painter.setPen(QColor(theme().muted))
             artist = painter.fontMetrics().elidedText(info.artist, Qt.ElideRight, width)
             painter.drawText(QRect(x, rect.top() + 37, width, 26), Qt.AlignVCenter, artist)
         painter.restore()
@@ -398,48 +383,85 @@ LYRIC_COLORS = {
 }
 
 
+LYRIC_SIZES = {"自动": 0, "小号 · 32": 32, "标准 · 42": 42, "大号 · 54": 54, "特大 · 68": 68, "超大 · 84": 84}
+LYRIC_SPACING = {"紧凑": -.055, "标准": 0, "舒展": .10, "宽松": .22}
+BRUSH_FONTS = ("Zhi Mang Xing", "Bakudai", "LXGW WenKai")
+FONT_FILES = dict(zip(BRUSH_FONTS, ("ZhiMangXing-Regular.ttf", "Bakudai-Regular.ttf",
+                                    "LXGWWenKai-Regular.ttf")))
+FONT_FILES["Kaushan Script"] = "KaushanScript-Regular.ttf"
+HAN = re.compile(r"[\u3400-\u9fff\uf900-\ufaff\U00020000-\U000323af]")
+
+
+@lru_cache(maxsize=4)
+def _load_face(name):
+    # Large typefaces are opened only when a recording needs them.
+    font_id = QFontDatabase.addApplicationFont(str(ASSETS / "fonts" / FONT_FILES[name]))
+    if font_id < 0:
+        return QRawFont()
+    face = QFont(name)
+    face.setPixelSize(48)
+    return QRawFont.fromFont(face)
+
+
 def register_fonts():
-    for name in ("ZhiMangXing-Regular.ttf", "KaushanScript-Regular.ttf"):
-        QFontDatabase.addApplicationFont(str(ASSETS / "fonts" / name))
+    _load_face(BRUSH_FONTS[0])
+    _load_face("Kaushan Script")
 
 
-def lyric_path(text, size):
-    """Shape connected English script in whole runs, with a separate brush face for Chinese."""
+def brush_for(text, preferred=None):
+    """Use one face for every Han character, including across vertical columns."""
+    chars = set(HAN.findall(text))
+    if not chars:
+        return preferred or BRUSH_FONTS[0]
+    for name in dict.fromkeys((preferred, *BRUSH_FONTS)):
+        if name is None:
+            continue
+        raw = _load_face(name)
+        if raw.isValid() and all(raw.supportsCharacter(ord(c)) for c in chars):
+            return name
+    return BRUSH_FONTS[-1]
+
+
+def lyric_path(text, size, spacing=0, family=None):
+    """Shape Latin words as runs and keep CJK spacing proportional to the size."""
+    family = family or brush_for(text)
     path = QPainterPath()
     x = 0
     for run in re.findall(r"[\x20-\x7e\u00a0-\u024f\u2018-\u201d]+|[^\x20-\x7e\u00a0-\u024f\u2018-\u201d]+", text):
         latin = ord(run[0]) < 0x250 or 0x2018 <= ord(run[0]) <= 0x201d
-        face = QFont("Kaushan Script" if latin else "Zhi Mang Xing")
+        face = QFont("Kaushan Script" if latin else family)
         face.setPixelSize(round(size * .86) if latin else size)
+        if spacing:
+            face.setLetterSpacing(QFont.AbsoluteSpacing, size * spacing * (.5 if latin else 1))
         metrics = QFontMetricsF(face)
         path.addText(x, -metrics.descent() * .15, face, run)
         x += metrics.horizontalAdvance(run)
     return path
 
 
-def vertical_path(text, px, max_height, max_width):
-    """Upright Han characters and whole Latin words, with overflow columns on the left."""
+def vertical_path(text, size, max_height, max_width, spacing=0, family=None):
+    """Keep the selected size and wrap upright characters into columns from right to left."""
+    family = family or brush_for(text)
+    pitch = 1.14 + spacing
     units = re.findall(r"[a-zA-ZÀ-ɏ0-9]+(?:[’'‐-][a-zA-ZÀ-ɏ0-9]+)*|[^\s]", text)
     if not units:
         return QPainterPath()
-    size = min(px, max(25, int(max_height / len(units) / 1.14)))
-    per_column = max(1, int(max_height / (size * 1.14)))
+    if len(units) > 512:
+        units = units[:511] + ["…"]
+    per_column = max(1, int(max_height / (size * pitch)))
     result = QPainterPath()
     right = 0
     for start in range(0, len(units), per_column):
-        rows = [lyric_path(unit, size) for unit in units[start:start + per_column]]
+        rows = [lyric_path(unit, size, spacing, family) for unit in units[start:start + per_column]]
         width = max(row.boundingRect().width() for row in rows)
         for j, row in enumerate(rows):
             center = row.boundingRect().center()
             result.addPath(row.translated(right - width / 2 - center.x(),
-                                           j * size * 1.14 - center.y()))
+                                           j * size * pitch - center.y()))
         right -= width + size * .35
-        if -right > max_width * 1.5:
-            break
     bounds = result.boundingRect()
     scale = min(1., max_width / max(1, bounds.width()), max_height / max(1, bounds.height()))
     if scale < 1:
-        from PyQt5.QtGui import QTransform
         return QTransform.fromScale(scale, scale).map(result)
     return result
 
@@ -459,6 +481,10 @@ class LyricsBar(QWidget):
         self.setCursor(Qt.PointingHandCursor)
         self.setAccessibleName("单击暂停或继续，按住拖动歌词")
         self.settings = settings
+        self.track_family = None
+        self.family = BRUSH_FONTS[0]
+        self.size_name = self._choice("lyricSize", LYRIC_SIZES, "自动")
+        self.spacing_name = self._choice("lyricSpacing", LYRIC_SPACING, "标准")
         self.vertical = settings.value("verticalLyrics", False, type=bool) if settings else False
         self.screen_name = settings.value("lyricScreen", "", type=str) if settings else ""
         self.anchor = settings.value("lyricAnchor") if settings else None
@@ -523,6 +549,28 @@ class LyricsBar(QWidget):
         elif self.rect().contains(event.pos()):
             self.clicked.emit()
 
+    def _choice(self, key, options, default):
+        value = self.settings.value(key, default, type=str) if self.settings else default
+        return value if value in options else default
+
+    def set_size(self, name):
+        self.size_name = name
+        if self.settings:
+            self.settings.setValue("lyricSize", name)
+        self.place()
+
+    def set_spacing(self, name):
+        self.spacing_name = name
+        if self.settings:
+            self.settings.setValue("lyricSpacing", name)
+        self.place()
+
+    def set_track_text(self, lines):
+        family = brush_for("".join(lines)) if lines else None
+        if self.track_family != family:
+            self.track_family = family
+            self.place()
+
     def set_vertical(self, value):
         self.vertical = bool(value)
         if self.settings:
@@ -581,29 +629,31 @@ class LyricsBar(QWidget):
             return
         area = self.screen_ref.availableGeometry()
         max_width = max(200, int(area.width() * 0.91) - 28)
-        px = min(54, max(38, round(area.height() / 32)))
+        px = LYRIC_SIZES[self.size_name] or min(54, max(38, round(area.height() / 32)))
+        spacing = LYRIC_SPACING[self.spacing_name]
+        self.family = brush_for(self.line, self.track_family)
         lines = self.line.splitlines()
         self.text = "   /   ".join(lines)
         if self.vertical:
-            outline = vertical_path(self.text, px, int(area.height() * .86), max_width)
+            outline = vertical_path(self.text, px, int(area.height() * .86), max_width, spacing, self.family)
         else:
-            outline = lyric_path(self.text, px)
+            outline = lyric_path(self.text, px, spacing, self.family)
         if not self.vertical and len(lines) > 1 and outline.boundingRect().width() > max_width:
             self.text = lines[0]
-            outline = lyric_path(self.text, px)
+            outline = lyric_path(self.text, px, spacing, self.family)
         if not self.vertical and outline.boundingRect().width() > max_width:
             px = max(25, int(px * max_width / outline.boundingRect().width()))
-            outline = lyric_path(self.text, px)
+            outline = lyric_path(self.text, px, spacing, self.family)
             if outline.boundingRect().width() > max_width:
                 lo, hi = 0, len(self.text)
                 while lo + 1 < hi:
                     mid = (lo + hi) // 2
-                    if lyric_path(self.text[:mid] + "…", px).boundingRect().width() <= max_width:
+                    if lyric_path(self.text[:mid] + "…", px, spacing, self.family).boundingRect().width() <= max_width:
                         lo = mid
                     else:
                         hi = mid
                 self.text = self.text[:lo] + "…"
-                outline = lyric_path(self.text, px)
+                outline = lyric_path(self.text, px, spacing, self.family)
         bounds = outline.boundingRect()
         height = max(px + 14, int(bounds.height()) + 16)
         self.glyphs = outline.translated(10 - bounds.left(), height / 2 - bounds.center().y())

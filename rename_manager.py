@@ -7,36 +7,37 @@ from PyQt5.QtWidgets import (QMenu, QCheckBox, QFrame, QHBoxLayout, QHeaderView,
                              QTableWidgetItem, QVBoxLayout, QWidget, QAbstractItemView)
 from library import scan, probe, MutagenError
 from rename_ops import rename_song, new_stem
-from widgets import GREEN, GRAY, PATH_ROLE, STAR_ROLE, RowActions, artist_order, icon
+from theme import theme
+from widgets import ACCENT, MUTED, PATH_ROLE, STAR_ROLE, RowActions, artist_order, icon, set_icon
 
 STYLE = """
-QWidget { font-family: "Noto Sans CJK SC"; font-size: 14px; color: #183f36; }
+QWidget { font-family: "Noto Sans CJK SC"; font-size: 14px; color: @ink; }
 QWidget#manager { background: transparent; }
-QFrame#card { background: rgba(250,255,250,95); border: 1px solid rgba(255,255,255,158); border-radius: 15px; }
+QFrame#card { background: rgba(255,255,255,95); border: 1px solid rgba(255,255,255,158); border-radius: 15px; }
 QLabel#brand { font-size: 19px; font-weight: 600; }
 QLabel#head { font-size: 19px; font-weight: 600; }
-QLabel#count { font-size: 14px; color: #376e5c; }
-QLabel#caption { font-size: 13px; color: #547067; }
-QLabel#preview { font-size: 14px; color: #1d5c48; background: rgba(255,255,255,125); padding: 12px; border-radius: 8px; }
-QLabel#success { color: #1c7251; font-size: 13px; }
+QLabel#count { font-size: 14px; color: @muted; }
+QLabel#caption { font-size: 13px; color: @muted; }
+QLabel#preview { font-size: 14px; color: @accent; background: rgba(255,255,255,125); padding: 12px; border-radius: 8px; }
+QLabel#success { color: @accent; font-size: 13px; }
 QLabel#error { color: #ac3a2c; font-size: 13px; }
-QLineEdit { background: rgba(255,255,255,155); border: 1px solid #cedfd7; border-radius: 9px;
-            padding: 8px 10px; selection-background-color: #226851; font-size: 15px; }
-QLineEdit:focus { border-color: #359074; }
-QPushButton { border: 1px solid #d3e1d9; border-radius: 9px; padding: 8px 13px; background: #fff; }
-QPushButton:hover { background: #e5f1ea; }
-QPushButton#save { color: white; background: #216b54; border: none; padding: 11px; font-weight: 600; }
-QPushButton#save:hover { background: #155541; }
-QPushButton#save:disabled { background: #a3bbb0; }
-QTableWidget { background: transparent; border: none; outline: none; selection-background-color: #dff1e7;
-               selection-color: #174c3b; gridline-color: #e7efeb; }
-QTableWidget::item { padding: 6px; border-bottom: 1px solid rgba(250,255,251,85); }
-QTableWidget::item:hover { background-color: #edf6f0; }
-QHeaderView::section { text-align: left; background: rgba(255,255,255,110); color: #526c62;
+QLineEdit { background: rgba(255,255,255,155); border: 1px solid #dad7df; border-radius: 9px;
+            padding: 8px 10px; selection-background-color: @accent; font-size: 15px; }
+QLineEdit:focus { border-color: @bright; }
+QPushButton { border: 1px solid #ddd9df; border-radius: 9px; padding: 8px 13px; background: #fff; }
+QPushButton:hover { background: @tint; }
+QPushButton#save { color: white; background: @accent; border: none; padding: 11px; font-weight: 600; }
+QPushButton#save:hover { background: @deep; }
+QPushButton#save:disabled { background: @glow; }
+QTableWidget { background: transparent; border: none; outline: none; selection-background-color: @tint;
+               selection-color: @ink; gridline-color: #eeeef1; }
+QTableWidget::item { padding: 6px; border-bottom: 1px solid rgba(255,255,255,85); }
+QTableWidget::item:hover { background-color: @tint; }
+QHeaderView::section { text-align: left; background: rgba(255,255,255,110); color: @muted;
                        border: 0; padding: 8px 6px; font-size: 13px; }
 QTableCornerButton::section { background: white; border: none; }
 QCheckBox { spacing: 7px; }
-QToolTip { padding: 4px; background: #183f36; color: white; border: none; }
+QToolTip { padding: 4px; background: @ink; color: white; border: none; }
 """
 
 
@@ -50,7 +51,7 @@ def label(text, role="caption"):
 def action(text, slot, glyph=None):
     w = QPushButton(text)
     if glyph:
-        w.setIcon(icon(glyph, GREEN))
+        set_icon(w, glyph, ACCENT)
     w.setCursor(Qt.PointingHandCursor)
     w.clicked.connect(slot)
     return w
@@ -66,7 +67,7 @@ class RenameManager(QWidget):
         self.root = (root or Path.home() / "Music").resolve()
         self.root.mkdir(exist_ok=True)
         self.setObjectName("manager")
-        self.setStyleSheet(STYLE)
+        self.setStyleSheet(theme().style(STYLE))
         self.current = None
         self.cache = {}
         main = QVBoxLayout(self)
@@ -82,7 +83,7 @@ class RenameManager(QWidget):
         main.addLayout(top)
         tools = QHBoxLayout()
         self.search = QLineEdit()
-        self.search.addAction(icon("search", GRAY), QLineEdit.LeadingPosition)
+        self.search_icon = self.search.addAction(icon("search", MUTED), QLineEdit.LeadingPosition)
         self.search.setClearButtonEnabled(True)
         self.search.setPlaceholderText("搜索歌名、歌手、文件名或分类")
         self.search.textChanged.connect(self.filter)
@@ -229,7 +230,7 @@ class RenameManager(QWidget):
                     item = QTableWidgetItem(value)
                     item.setToolTip(str(song.path.relative_to(self.root)))
                     if col:
-                        item.setForeground(QColor(GREEN if col == 2 and lrc != "—" else GRAY))
+                        item.setForeground(QColor(theme().accent if col == 2 and lrc != "—" else theme().muted))
                     self.table.setItem(i,col,item)
                 actions = QTableWidgetItem()
                 actions.setData(PATH_ROLE, song.path)
@@ -241,6 +242,15 @@ class RenameManager(QWidget):
                 self.table.scrollToItem(self.table.item(row,0))
             self.table.setUpdatesEnabled(True)
         self.select()
+
+    def refresh_theme(self):
+        self.setStyleSheet(theme().style(STYLE))
+        self.search_icon.setIcon(icon("search", MUTED))
+        for row in range(self.table.rowCount()):
+            self.table.item(row, 1).setForeground(QColor(theme().muted))
+            badge = self.table.item(row, 2)
+            badge.setForeground(QColor(theme().accent if badge.text() != "—" else theme().muted))
+        self.table.viewport().update()
 
     def update_group(self, path):
         if self.search.text().strip() and self.current:

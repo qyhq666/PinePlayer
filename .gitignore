@@ -64,3 +64,6 @@ dist/
 *.[mM]3[uU]*
 *.[pP][lL][sS]
 *.[cC][uU][eE]
+
+# Optional personal cover artwork
+/.artwork/

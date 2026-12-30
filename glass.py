@@ -4,6 +4,8 @@ from PyQt5.QtGui import (QBrush, QColor, QLinearGradient, QPainter,
                          QPainterPath, QPen, QPixmap, QRadialGradient)
 from PyQt5.QtWidgets import QFrame
 
+from theme import theme
+
 
 def gradient(rect, stops):
     source = QLinearGradient(rect.topLeft(), rect.bottomRight())
@@ -46,25 +48,26 @@ class Glass(QFrame):
         radius = 19 if self.inner else (0 if self.window().isMaximized() else 25)
         shape = QPainterPath()
         shape.addRoundedRect(box, radius, radius)
+        palette = theme()
         if self.inner:
             alpha = int(96 - self.transparency * 0.9)
             surface = gradient(box, [(0, QColor(255, 255, 255, alpha + 40)),
-                                     (.52, QColor(253, 255, 255, alpha)),
-                                     (1, QColor(232, 249, 244, alpha + 14))])
+                                     (.52, QColor(255, 255, 255, alpha)),
+                                     (1, palette.alpha("tint", alpha + 14))])
             p.fillPath(shape, surface)
             p.setPen(QPen(QColor(255, 255, 255, 148), 1.2))
             p.drawPath(shape)
         else:
             alpha = int(255 * (1 - self.transparency / 100))
-            surface = gradient(box, [(0, QColor(245, 255, 252, min(255, alpha + 16))),
-                                     (.42, QColor(218, 239, 234, alpha)),
-                                     (.73, QColor(223, 238, 244, alpha)),
-                                     (1, QColor(234, 249, 239, min(255, alpha + 8)))])
+            surface = gradient(box, [(0, QColor(255, 255, 255, min(255, alpha + 16))),
+                                     (.42, palette.alpha("tint", alpha)),
+                                     (.73, palette.alpha("sky", alpha)),
+                                     (1, palette.alpha("tint", min(255, alpha + 8)))])
             p.fillPath(shape, surface)
             for origin, reach, tint in [
                 (box.topLeft() + QPointF(75, -10), .61, "#70ffffff"),
-                (box.bottomLeft() + QPointF(0, -45), .52, "#6598d5c3"),
-                (box.bottomRight(), .73, "#55add6e8"),
+                (box.bottomLeft() + QPointF(0, -45), .52, palette.alpha("glow", 135)),
+                (box.bottomRight(), .73, palette.alpha("sky", 98)),
                 (box.topRight(), .49, "#55ffffff"),
             ]:
                 glow = QRadialGradient(origin, box.height() * reach)
@@ -78,7 +81,7 @@ class Glass(QFrame):
                 p.setBrush(Qt.NoBrush)
                 for inset, thickness, stops in [
                     (0, 1.8, [(0, "#ffffffff"), (.45, "#b0ffffff"), (.7, "#68ffffff"), (1, "#ffffffff")]),
-                    (1.6, 1.2, [(0, "#aaffffff"), (.4, "#25546e67"), (.8, "#23597473"), (1, "#b3ffffff")]),
+                    (1.6, 1.2, [(0, "#aaffffff"), (.4, palette.alpha("muted", 32)), (.8, palette.alpha("muted", 28)), (1, "#b3ffffff")]),
                     (3.7, 2.7, [(0, "#55ffffff"), (.23, "#12ffffff"), (.7, "#09ffffff"), (1, "#70ffffff")]),
                 ]:
                     p.setPen(QPen(QBrush(gradient(box, stops)), thickness))

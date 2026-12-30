@@ -16,7 +16,9 @@ from lyrics import Lyrics
 from playback import MODES, Player, adjacent
 from rename_ops import follow_rename, trash_song
 from song_groups import FAVORITES, SongGroups
-from widgets import ASSETS, GRAY, GREEN, LYRIC_COLORS, STAR_ROLE, LyricsBar, artist_order, clock_text, icon, register_fonts
+from theme import DEFAULT_THEME, theme
+from widgets import (ACCENT, ASSETS, LYRIC_COLORS, MUTED, STAR_ROLE, LyricsBar,
+                     artist_order, clock_text, icon, register_fonts, set_icon)
 from window import Window
 
 ROOT = Path(__file__).resolve().parent
@@ -54,6 +56,8 @@ class MusicWindow(Window):
         self.category = FAVORITES if self.settings.value("favoritesView", False, type=bool) else self.last_folder
         if self.settings.value("pinned", False, type=bool):
             self.setWindowFlag(Qt.WindowStaysOnTopHint, True)
+        self.set_theme(self.settings.value("theme", DEFAULT_THEME, type=str))
+        self.cover.use_album = self.settings.value("albumFirst", self.cover.box.isNull(), type=bool)
         self.set_glass(max(15, min(65, self.settings.value("transparency", 35, type=int))))
         self.player = Player(silent=silent)
         self.overlay = LyricsBar(self.settings)
@@ -122,7 +126,7 @@ class MusicWindow(Window):
     def toggle_manager(self):
         if self.sections.currentIndex():
             self.sections.setCurrentWidget(self.listening)
-            self.manager_button.setIcon(icon("edit", GREEN))
+            set_icon(self.manager_button, "edit", ACCENT)
             self.manager_button.setText(" 曲库管理")
             self.manager_button.setToolTip("搜索 Music 曲库，同步改名歌曲和歌词")
             self.setFocus()
@@ -146,7 +150,7 @@ class MusicWindow(Window):
                 self.manager.only_lrc.setChecked(False)
             self.manager.refresh(selected=path or self.current)
         self.sections.setCurrentWidget(self.manager)
-        self.manager_button.setIcon(icon("back", GREEN))
+        set_icon(self.manager_button, "back", ACCENT)
         self.manager_button.setText(" 返回播放")
         self.manager_button.setToolTip("返回播放器  Esc")
         if path:
@@ -482,12 +486,7 @@ class MusicWindow(Window):
             self.title.setFullText(info.title)
             self.artist.setFullText(info.artist or self.current.suffix[1:].upper() + "  ·  本地音乐")
             self.lyrics = Lyrics.read(song.lrc, info.embedded)
-            key = (self.current, info.cover_index, song.modified)
-            if key != self.current_art:
-                self.current_art = key
-                self.cover.display()
-                if info.cover_index is not None:
-                    self.pool.start(Task(cover_bytes, key[:2], self.got_art), 2)
+            self.update_cover(info, song.modified)
             duration = (self.player.duration if self.loaded else 0) or info.duration
         else:
             self.title.setFullText("等待播放")
@@ -496,6 +495,7 @@ class MusicWindow(Window):
             self.current_art = None
             self.cover.display()
             duration = 0
+        self.overlay.set_track_text(self.lyrics.lines)
         self.set_duration(duration)
         self.elapsed.setText(clock_text(self.position))
         self.seek.setValue(self.position)
@@ -503,6 +503,21 @@ class MusicWindow(Window):
         self.prev_button.setEnabled(bool(self.current))
         self.next_button.setEnabled(bool(self.current))
         self.show_line()
+
+    def set_album_first(self, enabled):
+        self.cover.use_album = enabled
+        self.settings.setValue("albumFirst", enabled)
+        if self.current:
+            self.update_cover(self.details(self.current), self.tracks[self.current].modified)
+
+    def update_cover(self, info, modified):
+        index = info.cover_index if self.cover.use_album else None
+        key = (self.current, index, modified)
+        if key != self.current_art:
+            self.current_art = key
+            self.cover.display()
+            if index is not None:
+                self.pool.start(Task(cover_bytes, key[:2], self.got_art), 2)
 
     def got_art(self, result):
         key, data = result
@@ -554,7 +569,7 @@ class MusicWindow(Window):
     def set_playing(self, value):
         self.playing = value
         self.timer.setInterval(90 if value else 400)
-        self.play_button.setIcon(icon("pause" if value else "play", "#ffffff"))
+        set_icon(self.play_button, "pause" if value else "play", "#ffffff")
         self.play_button.setToolTip("暂停  空格" if value else "播放  空格")
         self.play_button.setAccessibleName("暂停" if value else "播放")
         self.update_row(self.current)
@@ -638,14 +653,14 @@ class MusicWindow(Window):
         self.notice(MODES[self.mode], 1800)
 
     def show_mode(self):
-        self.mode_button.setIcon(icon(("repeat", "one", "shuffle")[self.mode], GREEN))
+        set_icon(self.mode_button, ("repeat", "one", "shuffle")[self.mode], ACCENT)
         self.mode_button.setToolTip(MODES[self.mode] + " · 点击切换播放模式")
         self.mode_button.setAccessibleName(MODES[self.mode])
 
     def set_volume(self, value):
         self.player.volume(value)
         self.settings.setValue("volume", value)
-        self.volume_button.setIcon(icon("volume" if value else "mute", GRAY))
+        set_icon(self.volume_button, "volume" if value else "mute", MUTED)
         self.volume_button.setToolTip(f"音量 {value}%")
 
     def set_lyric_color(self, name):
@@ -816,7 +831,7 @@ def configure(app):
     app.setDesktopFileName("pineplayer")
     app.setWindowIcon(QIcon(str(ASSETS / "icon.svg")))
     app.setStyle(QStyleFactory.create("Fusion"))
-    app.setStyleSheet((ROOT / "style.qss").read_text(encoding="utf-8"))
+    app.setStyleSheet(theme().style((ROOT / "style.qss").read_text(encoding="utf-8")))
 
 
 def main(first_song=None, *, start_ms=0, minimized=False, geometry=None):

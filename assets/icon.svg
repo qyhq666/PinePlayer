@@ -1,12 +1,18 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 32 32">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="256" height="256">
  <title>爱听</title>
- <path fill="#193544" d="M1 11H3V7H6V4H10V2H20V4H24V7H27V11H29V21H27V25H24V28H20V30H10V28H6V25H3V21H1Z"/>
- <path fill="#356078" d="M3 11H5V7H8V5H12V4H18V6H12V8H9V10H7V14H3ZM18 25H21V23H23V20H27V22H25V25H22V27H18Z"/>
- <path fill="#8ed9dd" d="M5 10V8H7V6H11V8H9V10ZM22 22H24V24H22Z"/>
- <path fill="#f18e47" d="M8 13H10V10H20V13H22V19H20V22H10V19H8Z"/>
- <path fill="#ffcf56" d="M8 13H10V10H19V12H21V17H19V20H10V18H8Z"/>
- <path fill="#193544" d="M13 14H17V18H13Z"/>
- <path fill="#0a755c" d="M18 14H20V12H24V1H27V3H29V5H31V10H29V8H27V16H25V18H20V17H18Z"/>
- <path fill="#53e3ac" d="M18 15V13H20V12H24V1H27V3H29V5H31V8H29V6H26V14H24V16H20V15Z"/>
- <path fill="#e7fff1" d="M24 1H26V5H24ZM19 13H22V14H19Z"/>
+ <defs>
+  <linearGradient id="surface" x1="0" y1="0" x2="1" y2="1">
+   <stop stop-color="#161426"/><stop offset=".32" stop-color="#56556f"/>
+   <stop offset=".53" stop-color="#1c1c32"/><stop offset=".79" stop-color="#393852"/><stop offset="1" stop-color="#111326"/>
+  </linearGradient>
+  <linearGradient id="label" x1="0" y1="0" x2=".8" y2="1">
+   <stop stop-color="#ffcfdf"/><stop offset="1" stop-color="#fa739f"/>
+  </linearGradient>
+ </defs>
+ <circle cx="32" cy="32" r="30" fill="url(#surface)"/>
+ <g fill="none" stroke="#babccb" stroke-opacity=".38">
+  <circle cx="32" cy="32" r="26"/><circle cx="32" cy="32" r="22"/><circle cx="32" cy="32" r="18"/>
+ </g>
+ <circle cx="32" cy="32" r="14" fill="url(#label)"/>
+ <circle cx="32" cy="32" r="3.8" fill="#25223e" stroke="#fff3f9" stroke-width="1.5"/>
 </svg>

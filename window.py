@@ -1,13 +1,15 @@
 """Main window layout and desktop window interactions."""
 from PyQt5.QtCore import Qt, QPoint, QEvent
-from PyQt5.QtGui import QPixmap
-from PyQt5.QtWidgets import (QAbstractItemView, QComboBox, QFrame, QHBoxLayout, QLabel,
+from PyQt5.QtGui import QColor, QIcon, QPainter, QPixmap
+from PyQt5.QtWidgets import (QApplication, QPushButton, QAbstractItemView, QComboBox, QFrame, QHBoxLayout, QLabel,
                              QLineEdit, QListWidget, QMenu, QSizePolicy, QStackedWidget, QVBoxLayout, QWidget)
 
+from artwork import Cover
 from glass import Glass
+from theme import DEFAULT_THEME, THEMES, theme, theme_key
 from song_groups import FAVORITES
-from widgets import (ASSETS, GRAY, GREEN, LYRIC_COLORS, Cover, Elided, Slider, SongDelegate, Switch,
-                     Volume, button, icon)
+from widgets import (ACCENT, ASSETS, LYRIC_COLORS, LYRIC_SIZES, LYRIC_SPACING, MUTED,
+                     Elided, Slider, SongDelegate, Switch, Volume, button, icon, set_icon)
 
 
 def label(text, style):
@@ -74,11 +76,13 @@ class Window(QWidget):
         row.addWidget(label("爱听", "brand"))
         row.addStretch()
         self.manager_button = button("edit", "搜索 Music 曲库，同步改名歌曲与歌词", self.toggle_manager,
-                                     text=" 曲库管理", style="manage", glyph=17, color=GREEN, size=34)
+                                     text=" 曲库管理", style="manage", glyph=17, color=ACCENT, size=34)
         row.addWidget(self.manager_button)
         row.addSpacing(7)
         self.lyrics_switch = Switch()
         row.addWidget(self.lyrics_switch)
+        self.theme_button = button("palette", "切换配色与封面", self.theme_menu, size=34, glyph=21, color=ACCENT)
+        row.addWidget(self.theme_button)
         self.glass_button = button("glass", "调整窗口透明度", self.glass_menu, size=34, glyph=19)
         row.addWidget(self.glass_button)
         row.addSpacing(10)
@@ -123,7 +127,7 @@ class Window(QWidget):
         column.addSpacing(10)
         row = QHBoxLayout()
         row.setSpacing(0)
-        self.mode_button = button("repeat", "列表循环", self.cycle_mode, style="minor", color=GRAY)
+        self.mode_button = button("repeat", "列表循环", self.cycle_mode, style="minor", color=MUTED)
         self.prev_button = button("prev", "上一首  Ctrl + ←", lambda: self.skip(-1),
                                   size=40, glyph=23, style="transport")
         self.play_button = button("play", "播放  空格", self.toggle_play, size=64, glyph=28,
@@ -132,7 +136,7 @@ class Window(QWidget):
                                   size=40, glyph=23, style="transport")
         self.volume = Volume(self)
         self.volume_button = button("volume", "调节音量", lambda: self.volume.popup(self.volume_button),
-                                    color=GRAY, style="minor")
+                                    color=MUTED, style="minor")
         for i, btn in enumerate((self.mode_button, self.prev_button, self.play_button,
                                  self.next_button, self.volume_button)):
             if i:
@@ -158,9 +162,9 @@ class Window(QWidget):
                                        style="favorites", glyph=18, size=32)
         self.favorites_button.setCheckable(True)
         row.addWidget(self.favorites_button)
-        self.folder_button = button("folder", "打开歌曲文件夹", self.open_folder, color=GRAY)
+        self.folder_button = button("folder", "打开歌曲文件夹", self.open_folder, color=MUTED)
         row.addWidget(self.folder_button)
-        self.refresh_button = button("reload", "重新扫描  F5", self.refresh, color=GRAY)
+        self.refresh_button = button("reload", "重新扫描  F5", self.refresh, color=MUTED)
         row.addWidget(self.refresh_button)
         row.addSpacing(3)
         self.add_button = button("folder", "打开待处理目录、放入新歌或查看转化规则", self.inbox_menu,
@@ -179,11 +183,11 @@ class Window(QWidget):
         self.categories.customContextMenuRequested.connect(self.category_menu)
         self.categories.currentIndexChanged.connect(self.change_category)
         tools.addWidget(self.categories)
-        self.new_button = button("new_folder", "在当前分类下新建文件夹", self.new_category, color=GREEN)
+        self.new_button = button("new_folder", "在当前分类下新建文件夹", self.new_category, color=ACCENT)
         tools.addWidget(self.new_button)
         self.search = QLineEdit()
         self.search.setPlaceholderText("搜索歌曲或歌手")
-        self.search.addAction(icon("search", GRAY), QLineEdit.LeadingPosition)
+        self.search_icon = self.search.addAction(icon("search", MUTED), QLineEdit.LeadingPosition)
         self.search.setClearButtonEnabled(True)
         self.search.setFixedHeight(38)
         self.search.textChanged.connect(self.filter_list)
@@ -206,7 +210,7 @@ class Window(QWidget):
         center.addWidget(self.empty_hint, 0, Qt.AlignHCenter)
         center.addSpacing(22)
         self.empty_folder = button("back", "返回全部歌曲", lambda: self.categories.setCurrentIndex(0), text=" 全部歌曲",
-                                   style="folder", size=38, glyph=17, color=GREEN)
+                                   style="folder", size=38, glyph=17, color=ACCENT)
         center.addWidget(self.empty_folder, 0, Qt.AlignHCenter)
         center.addStretch(6)
         self.pages.addWidget(self.empty)
@@ -236,7 +240,7 @@ class Window(QWidget):
         column.addSpacing(11)
         foot = QHBoxLayout()
         self.footer_icon = QLabel()
-        self.footer_icon.setPixmap(icon("lyrics", GREEN).pixmap(19, 19))
+        self.footer_icon.setPixmap(icon("lyrics", ACCENT).pixmap(19, 19))
         foot.addWidget(self.footer_icon)
         foot.addSpacing(3)
         self.footer = Elided("footer")
@@ -268,6 +272,16 @@ class Window(QWidget):
         vertical.setCheckable(True)
         vertical.setChecked(self.overlay.vertical)
         vertical.triggered.connect(self.overlay.set_vertical)
+        for title, options, current, setter in (
+            ("歌词字号", LYRIC_SIZES, self.overlay.size_name, self.overlay.set_size),
+            ("字间距", LYRIC_SPACING, self.overlay.spacing_name, self.overlay.set_spacing),
+        ):
+            submenu = menu.addMenu(title)
+            for name in options:
+                action = submenu.addAction(name)
+                action.setCheckable(True)
+                action.setChecked(name == current)
+                action.triggered.connect(lambda checked, key=name, change=setter: self.apply_type(change, key))
         colors = menu.addMenu("歌词颜色")
         for name in LYRIC_COLORS:
             action = colors.addAction(name)
@@ -275,6 +289,11 @@ class Window(QWidget):
             action.setChecked(self.overlay.color == name)
             action.triggered.connect(lambda checked, key=name: self.set_lyric_color(key))
         menu.addAction("歌词移回主屏底部", self.overlay.reset_position)
+
+    def apply_type(self, change, key):
+        change(key)
+        if not self.overlay.isVisible():
+            self.preview()
 
     def overlay_menu(self, pos):
         menu = QMenu(self.overlay)
@@ -320,7 +339,7 @@ class Window(QWidget):
             return
         menu = QMenu(self)
         menu.setToolTipsVisible(True)
-        favorite = menu.addAction(icon("starred" if self.groups.favorite(path) else "star", GREEN),
+        favorite = menu.addAction(icon("starred" if self.groups.favorite(path) else "star", ACCENT),
                                   "取消收藏" if self.groups.favorite(path) else "加入收藏夹")
         favorite.triggered.connect(lambda: self.toggle_favorite(path))
         menu.addSeparator()
@@ -332,7 +351,7 @@ class Window(QWidget):
             entry.setToolTip("取消勾选只移出分类，保留原文件" if directory in folders else "加入分类，保留原文件位置")
             entry.triggered.connect(lambda checked, d=directory: self.change_group(path, d, checked))
         menu.addSeparator()
-        menu.addAction(icon("new_folder", GREEN), "新建文件夹并加入…",
+        menu.addAction(icon("new_folder", ACCENT), "新建文件夹并加入…",
                        lambda: self.new_category(song=path, link=True))
         menu.exec_(global_pos)
         menu.deleteLater()
@@ -367,6 +386,47 @@ class Window(QWidget):
         menu.exec_(self.list.viewport().mapToGlobal(pos))
         menu.deleteLater()
 
+    def set_theme(self, key):
+        if key not in THEMES:
+            key = DEFAULT_THEME
+        app = QApplication.instance()
+        app.setProperty("playerTheme", key)
+        app.setStyleSheet(theme().style((ASSETS.parent / "style.qss").read_text(encoding="utf-8")))
+        self.settings.setValue("theme", key)
+        for control in self.findChildren(QPushButton):
+            if hasattr(control, "theme_icon"):
+                set_icon(control, *control.theme_icon)
+        self.footer_icon.setPixmap(icon("lyrics", ACCENT).pixmap(19, 19))
+        self.search_icon.setIcon(icon("search", MUTED))
+        self.cover.refresh_artwork()
+        self.theme_button.setToolTip(f"配色与封面 · {theme().name}")
+        for pane in (self.shell, self.sheet):
+            pane.set_transparency(pane.transparency)
+        if self.manager is not None:
+            self.manager.refresh_theme()
+        self.list.viewport().update()
+
+    def theme_menu(self):
+        menu = QMenu(self)
+        for key, palette in THEMES.items():
+            swatch = QPixmap(20, 20)
+            swatch.fill(Qt.transparent)
+            p = QPainter(swatch)
+            p.setRenderHint(QPainter.Antialiasing)
+            p.setPen(QColor(palette.accent))
+            p.setBrush(QColor(palette.glow))
+            p.drawEllipse(2, 2, 16, 16)
+            p.end()
+            item = menu.addAction(QIcon(swatch), palette.name + ("    ✓" if key == theme_key() else ""))
+            item.triggered.connect(lambda checked, value=key: self.set_theme(value))
+        menu.addSeparator()
+        album = menu.addAction("优先显示专辑封面")
+        album.setCheckable(True)
+        album.setChecked(self.cover.use_album)
+        album.triggered.connect(self.set_album_first)
+        menu.exec_(self.theme_button.mapToGlobal(QPoint(0, self.theme_button.height())))
+        menu.deleteLater()
+
     def set_glass(self, value):
         self.shell.set_transparency(value)
         self.sheet.set_transparency(value)
@@ -394,7 +454,7 @@ class Window(QWidget):
     def changeEvent(self, event):
         if event.type() == QEvent.WindowStateChange:
             full = self.isMaximized()
-            self.max_button.setIcon(icon("restore" if full else "max"))
+            set_icon(self.max_button, "restore" if full else "max")
             self.max_button.setToolTip("还原" if full else "最大化")
             self.shell.set_transparency(self.shell.transparency)
         super().changeEvent(event)
